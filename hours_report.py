@@ -458,7 +458,12 @@ def read_edits(path, keep_from):
     if SHEET_EDITS not in wb.sheetnames:
         return []
     kept = []
-    for dev, day, proj, hrs, top, note, *_ in wb[SHEET_EDITS].iter_rows(min_row=2, max_col=7, values_only=True):
+    ws = wb[SHEET_EDITS]
+    # Earlier layout: Developer, Date, Project, Hours, Note, Week of (no "On top" column).
+    old_layout = str(ws.cell(1, 5).value or "").strip().lower().startswith("note")
+    for row in ws.iter_rows(min_row=2, max_col=7, values_only=True):
+        dev, day, proj, hrs = row[:4]
+        top, note = ("", row[4]) if old_layout else (row[4], row[5])
         if not dev or day is None or hrs is None:
             continue
         if isinstance(day, dt.datetime):
