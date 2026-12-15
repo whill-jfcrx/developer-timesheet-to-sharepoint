@@ -1,0 +1,36 @@
+<#
+.SYNOPSIS
+  Creates (or replaces) a Windows Task Scheduler job that rebuilds Hours Report.xlsx every weekday evening.
+
+.DESCRIPTION
+  Copies hours_report.py and the wrapper to %LOCALAPPDATA%\hours-report so the job keeps working when
+  you switch git branches, then registers the task "Hours Report" for the current user.
+  It runs only while you are signed in (OneDrive and the gh login need your session), and "run as soon
+  as possible after a missed start" is on, so a laptop that was off at the scheduled time catches up
+  the next time it is on.
+
+  Re-run this script after the scripts change. Remove with:  Unregister-ScheduledTask "Hours Report" -Confirm:$false
+#>
+param(
+    [string]$At = '6:00PM',
+    [string]$ReposRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+)
+
+$ErrorActionPreference = 'Stop'
+$taskName = 'Hours Report'
+$dest = Join-Path $env:LOCALAPPDATA 'hours-report'
+New-Item -ItemType Directory -Force $dest | Out-Null
+Copy-Item (Join-Path $PSScriptRoot 'hours_report.py') $dest -Force
+Copy-Item (Join-Path $PSScriptRoot 'publish-hours-report.ps1') $dest -Force
+
+$wrapper = Join-Path $dest 'publish-hours-report.ps1'
+$arg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$wrapper`" -ReposRoot `"$ReposRoot`""
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg
+$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At $At
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
+
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings `
+    -Description 'Rebuilds Hours Report.xlsx in the synced SharePoint Developer Time folder.' -Force | Out-Null
+Write-Host "Registered '$taskName' (weekdays $At). Scripts copied to $dest. Log: $dest\last-run.log"
+Write-Host "Run it now with:  Start-ScheduledTask -TaskName '$taskName'"
