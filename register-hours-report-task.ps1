@@ -28,11 +28,19 @@ $wrapper = Join-Path $dest 'publish-hours-report.ps1'
 # and closing that window kills the run).
 $arg = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$wrapper`" -ReposRoot `"$ReposRoot`""
 $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $arg
-$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At $At
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+$daily = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At $At
+# Catch-up after a sleeping laptop: also run at sign-in and at unlock. The wrapper skips these when a
+# run finished in the last hour.
+$logon = New-ScheduledTaskTrigger -AtLogOn -User $me
+$cls = Get-CimClass -ClassName MSFT_TaskSessionStateChangeTrigger -Namespace Root/Microsoft/Windows/TaskScheduler
+$unlock = New-CimInstance -CimClass $cls -ClientOnly -Property @{ StateChange = 8; UserId = $me; Enabled = $true }
+$triggers = @($daily, $logon, $unlock)
+# WakeToRun wakes the laptop for the daily run (Windows must allow wake timers, often on AC power only).
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 30)
 
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Settings $settings `
+Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $triggers -Settings $settings `
     -Description 'Rebuilds Hours Report.xlsx in the synced SharePoint Developer Time folder.' -Force | Out-Null
 Write-Host "Registered '$taskName' (weekdays $At). Scripts copied to $dest. Log: $dest\last-run.log"
 Write-Host "Run it now with:  Start-ScheduledTask -TaskName '$taskName'"

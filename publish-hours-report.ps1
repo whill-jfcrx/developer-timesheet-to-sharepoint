@@ -11,12 +11,19 @@
 #>
 param(
     [string]$SyncFolder = (Join-Path $env:OneDriveCommercial 'JFCRx-Development - Developer Time'),
-    [string]$ReposRoot
+    [string]$ReposRoot,
+    [switch]$Force   # run even if a run finished in the last hour
 )
 
 $ErrorActionPreference = 'Stop'
 $logDir = Join-Path $env:LOCALAPPDATA 'hours-report'
 New-Item -ItemType Directory -Force $logDir | Out-Null
+
+# The scheduled task also fires on sign-in and unlock (catch-up after sleep). Skip those when a run
+# finished within the last hour, so unlocking the laptop does not rebuild the workbook every time.
+$stamp = Join-Path $logDir 'last-success.txt'
+if (-not $Force -and (Test-Path $stamp) -and ((Get-Date) - (Get-Item $stamp).LastWriteTime).TotalMinutes -lt 60) { exit 0 }
+
 Start-Transcript -Path (Join-Path $logDir 'last-run.log') -Force | Out-Null
 $script = Join-Path $PSScriptRoot 'hours_report.py'
 $argList = @($script, '--out-folder', $SyncFolder)
@@ -24,4 +31,5 @@ if ($ReposRoot) { $argList += @('--repos-root', $ReposRoot) }
 
 & python @argList
 if ($LASTEXITCODE -ne 0) { throw "hours_report.py failed (exit $LASTEXITCODE)." }
+Set-Content -Path $stamp -Value (Get-Date -Format 's') -Encoding ASCII
 Stop-Transcript | Out-Null

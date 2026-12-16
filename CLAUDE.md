@@ -42,7 +42,7 @@ Headers use the Cadence brand green `#00694B` (`JfcColors.greenBrand` in pouch_c
 - Company holidays 2026 and 2027 are in `HOLIDAYS`; add 2028 before January 2028.
 
 ## Scheduling
-Windows Task Scheduler job "Hours Report", weekdays 6:00 PM, from Wendell's laptop (`register-hours-report-task.ps1`). It runs a copy of the scripts in `%LOCALAPPDATA%\hours-report`, so re-run the register script after any script change. It runs only while the user is signed in and catches up after a missed start. Log: `%LOCALAPPDATA%\hours-report\last-run.log`.
+Windows Task Scheduler job "Hours Report", weekdays 6:00 PM, from Wendell's laptop (`register-hours-report-task.ps1`). It runs a copy of the scripts in `%LOCALAPPDATA%\hours-report`, so re-run the register script after any script change. It runs only while the user is signed in and catches up after a missed start. Because the laptop sleeps by 6:00 PM, the task has three triggers (weekdays 6:00 PM, sign-in, session unlock) and "wake to run"; `publish-hours-report.ps1` skips a run when one succeeded in the last hour (`last-success.txt`; `-Force` overrides). Wake timers are enabled on AC power only on Wendell's laptop, so a sleeping laptop on battery waits for the next unlock. Log: `%LOCALAPPDATA%\hours-report\last-run.log`.
 
 Wendell does not want it to depend on his laptop long term. Options, in order of simplicity: an always-on Windows PC running the same register script; or GitHub Actions plus the Graph API, which needs a tenant-admin Entra app (`Sites.Selected`) and a read-only token for the four repos. A pre-push hook was rejected (per-PC setup, OneDrive conflicts, Bill can't trigger it). A full run takes about 2 minutes.
 
