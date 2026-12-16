@@ -14,9 +14,13 @@ Edits are added to the generated hours. By default they come out of that day's 8
 ## Project rules
 
 - Project = the branch the ticket branch was created from (PR base; fork point when there is no PR).
-  `main` and `hotfix/*` = Cadence 1.0, `rel/1.1` = 1.1, `development` = 1.0 before 2026-12-07 and 1.1 after.
+  `main` and `hotfix/*` = **Cadence 1.0 Hot Fixes**, `rel/1.1` = **Cadence 1.1 Development**, `development` = 1.0 Hot Fixes
+  before 2026-12-07 and 1.1 Development after.
 - `pouch_client` and `pouch_models` = Cadence (versioned). `pouch` = Pouch. `emulator` = Emulator.
-- Each working day (Mon-Fri, not a company holiday) is 8 h split by commit count, in quarter hours.
+- **Support** and **PTO** cannot be detected from git: enter them on the Edits tab. **Holiday** is filled in
+  automatically (8 h per developer on each weekday company holiday).
+- Nobody here is an EnLite developer, so EnLite is not a project.
+- Each working day (Mon-Fri, not a company holiday) is 8 h split by commit count, in quarter hours. Headers use the Cadence brand green (#00694B).
   A working day with no commits shows 0 h and a note; nothing is guessed.
 - 2027 holidays still need to be added to `HOLIDAYS` in `hours_report.py`.
 
