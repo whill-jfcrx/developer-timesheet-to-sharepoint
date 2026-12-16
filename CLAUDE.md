@@ -51,7 +51,9 @@ Wendell does not want it to depend on his laptop long term. Options, in order of
 - `read_edits` reads the earlier Edits layout (Note in column E) as well as the current one.
 - `gh pr list --json commits` exceeds GitHub's GraphQL node limit; commits per PR are fetched with the REST API instead.
 - Formulas were never recalculated by the author (no Excel or LibreOffice on the machine): Wendell verifies Summary in Excel. Test with 4 h PTO and a blank "On top" cell (the day must still total 8 h), then 2 h with Yes (10 h).
-- The workbook is written to a temp file and renamed, so a failed run does not leave a half-written file.
+- The workbook is built in the system temp folder and then copied over the existing file IN PLACE (like Pouch Client's `Copy-Item -Force`). Do NOT go back to a temp file plus rename inside the synced folder: on 2026-12-16 that made OneDrive lose the file's cloud marker (`ReparsePoint` attribute gone, Explorer stuck on "syncing"), and nothing reached SharePoint for over an hour. Fix was to move the file out, let OneDrive restore SharePoint's copy, and re-run. Check `(Get-Item "Hours Report.xlsx").Attributes` after a run: it should include `ReparsePoint`.
+- The scheduled task starts PowerShell through `conhost.exe --headless`, so no console window appears. `-WindowStyle Hidden` still flashes a window, and closing that window kills the run.
+- Summary A2 holds "Last updated" (run start time): use it to confirm the schedule ran. To test the schedule, register a temporary repeating task for the same wrapper and remove it afterwards.
 
 ## Open items
 - Decide on the empty-Edits guard once sync behavior is known.

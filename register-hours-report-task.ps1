@@ -24,8 +24,10 @@ Copy-Item (Join-Path $PSScriptRoot 'hours_report.py') $dest -Force
 Copy-Item (Join-Path $PSScriptRoot 'publish-hours-report.ps1') $dest -Force
 
 $wrapper = Join-Path $dest 'publish-hours-report.ps1'
-$arg = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$wrapper`" -ReposRoot `"$ReposRoot`""
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg
+# conhost --headless starts PowerShell with no console window at all (-WindowStyle Hidden still flashes one,
+# and closing that window kills the run).
+$arg = "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$wrapper`" -ReposRoot `"$ReposRoot`""
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument $arg
 $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At $At
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 30)

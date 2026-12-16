@@ -31,8 +31,10 @@ import argparse
 import datetime as dt
 import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -365,6 +367,8 @@ def summary_sheet(wb, prior_start, cur_start, today):
     ws["A1"].font = Font(bold=True, size=14)
     ws["A2"] = f"Last updated: {dt.datetime.now():%m/%d/%Y %I:%M %p}. Entries on the Edits tab are added to the generated hours."
     ws["A2"].font = Font(italic=True)
+    ws["A2"].alignment = Alignment(horizontal="left", vertical="top", indent=0, wrap_text=True)
+    ws.row_dimensions[2].height = 30
 
     # Month bounds used by the formulas (right of the tables).
     bcol = get_column_letter(ncols + 5)
@@ -379,10 +383,14 @@ def summary_sheet(wb, prior_start, cur_start, today):
             ws[c].font = Font(color="808080", size=8)
     B = {k: f"${bcol}${row}" for k, row in bounds.items()}
 
-    def month_block(r, title, sheet, start, end):
+    def month_block(r, title, sheet, start, end, month_first):
         ws.cell(r, 1, title).font = Font(bold=True, size=12)
         r += 1
-        header(ws, r, ["Developer"] + PROJECTS + ["Total"])
+        # Full calendar month, Mon-Fri at 8 h (40 h a week); holidays are not subtracted.
+        nxt = (month_first.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+        work_days = sum(1 for k in range((nxt - month_first).days)
+                        if (month_first + dt.timedelta(days=k)).weekday() < 5)
+        header(ws, r, [f"Developer ({work_days * DAY_HOURS:g} h in month, Mon-Fri)"] + PROJECTS + ["Total"])
         ws.row_dimensions[r].height = 32
         hdr, first = r, r + 1
         r += 1
@@ -404,8 +412,8 @@ def summary_sheet(wb, prior_start, cur_start, today):
             cell.font, cell.number_format = Font(bold=True), "0.00"
         return r + 2
 
-    r = month_block(4, f"Current Month - {cur_start:%B %Y} (through {today:%m/%d/%Y})", SHEET_CUR, B["cur_start"], B["cur_end"])
-    r = month_block(r, f"Prior Month - {prior_start:%B %Y}", SHEET_PRI, B["prior_start"], B["prior_end"])
+    r = month_block(4, f"Current Month - {cur_start:%B %Y} (through {today:%m/%d/%Y})", SHEET_CUR, B["cur_start"], B["cur_end"], cur_start)
+    r = month_block(r, f"Prior Month - {prior_start:%B %Y}", SHEET_PRI, B["prior_start"], B["prior_end"], prior_start)
 
     # By week: one row per developer per week.
     weeks, w = [], monday(prior_start)
@@ -449,7 +457,7 @@ def summary_sheet(wb, prior_start, cur_start, today):
             cell = ws.cell(band, 2 + i, f"=SUM({col}{first}:{col}{r - 1})")
             cell.number_format = HOURS_FMT if i < ncols else "0.00"
         r += 1
-    widths(ws, [18] + [13] * ncols + [9])
+    widths(ws, [54] + [13] * ncols + [9])
     ws.freeze_panes = "B4"
     return ws
 
@@ -507,9 +515,13 @@ def main():
     wb._sheets = [wb[n] for n in (SHEET_SUMMARY, SHEET_CUR, SHEET_PRI, SHEET_EDITS)]
     wb.active = 0
 
-    tmp = target.with_suffix(".tmp.xlsx")
-    wb.save(tmp)
-    tmp.replace(target)
+    # Build outside the synced folder, then overwrite the existing file IN PLACE (as Copy-Item -Force does
+    # for the Pouch Client guides). A temp file plus rename inside the synced folder made OneDrive lose
+    # track of the workbook, so changes stopped reaching SharePoint.
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir) / WORKBOOK_NAME
+        wb.save(tmp)
+        shutil.copyfile(tmp, target)
     flagged = sum(1 for dev in DEVELOPERS for d in working_days(prior_start, today) if (dev, d) not in per_day)
     print(f"Wrote {target}")
     print(f"  edits kept: {len(kept_edits)}; working days with no commits: {flagged}; "
