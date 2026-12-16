@@ -276,7 +276,7 @@ def month_rows(per_day, start, end):
 
 
 # ---------------------------------------------------------------- workbook
-HEAD_FILL = PatternFill("solid", fgColor="1F4E78")
+HEAD_FILL = PatternFill("solid", fgColor="00694B")
 HEAD_FONT = Font(bold=True, color="FFFFFF")
 FLAG_FILL = PatternFill("solid", fgColor="FFF2CC")
 HOURS_FMT = '0.00;-0.00;;@'  # zero shows blank
@@ -415,7 +415,7 @@ def summary_sheet(wb, prior_start, cur_start, today):
     ws.row_dimensions[r].height = 32
     hdr = r
     r += 1
-    band_fill = PatternFill("solid", fgColor="DDEBF7")
+    band_fill = PatternFill("solid", fgColor="E0EDE8")
     last_col = ncols + 2
     for wk in reversed(weeks):
         band = r
