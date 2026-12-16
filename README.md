@@ -22,7 +22,7 @@ Edits are added to the generated hours. By default they come out of that day's 8
 - Nobody here is an EnLite developer, so EnLite is not a project.
 - Each working day (Mon-Fri, not a company holiday) is 8 h split by commit count, in quarter hours. Headers use the Cadence brand green (#00694B).
   A working day with no commits shows 0 h and a note; nothing is guessed.
-- 2027 holidays still need to be added to `HOLIDAYS` in `hours_report.py`.
+- Company holidays for 2026 and 2027 are in `HOLIDAYS` in `hours_report.py`; add 2028 before it starts.
 
 ## Run
 

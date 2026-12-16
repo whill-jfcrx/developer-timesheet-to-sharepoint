@@ -71,12 +71,15 @@ PROJECTS = [CADENCE_10, CADENCE_11, "Pouch", "Emulator", "Support", "PTO", "Holi
 DEVELOPMENT_IS_1_1_FROM = dt.date(2026, 12, 7)
 REL_TAG = "rel-1.1-final"  # last commit of the deleted rel/1.1 branch
 
-# Company holidays. 2027 is still to be supplied.
+# Company holidays.
 HOLIDAYS = {
     dt.date(2026, 1, 1), dt.date(2026, 5, 25), dt.date(2026, 7, 4), dt.date(2026, 9, 7),
     dt.date(2026, 11, 26), dt.date(2026, 11, 27), dt.date(2026, 12, 25),
+    # 2027 (July 4 is a Sunday and no observed day is listed)
+    dt.date(2027, 1, 1), dt.date(2027, 5, 31), dt.date(2027, 7, 4), dt.date(2027, 9, 6),
+    dt.date(2027, 11, 25), dt.date(2027, 11, 26), dt.date(2027, 12, 24),
 }
-HOLIDAYS_KNOWN_THROUGH = 2026
+HOLIDAYS_KNOWN_THROUGH = 2027
 
 SHEET_SUMMARY, SHEET_CUR, SHEET_PRI, SHEET_EDITS = "Summary", "Current Month", "Prior Month", "Edits"
 
