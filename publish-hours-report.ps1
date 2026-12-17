@@ -29,7 +29,20 @@ $script = Join-Path $PSScriptRoot 'hours_report.py'
 $argList = @($script, '--out-folder', $SyncFolder)
 if ($ReposRoot) { $argList += @('--repos-root', $ReposRoot) }
 
-& python @argList
+# Right after sign-in or wake the network is often not up yet, and the gh calls time out. Wait for
+# GitHub (up to 5 minutes), and retry the run up to 3 times.
+function Wait-ForGitHub {
+    for ($i = 0; $i -lt 10; $i++) {
+        try { $c = New-Object System.Net.Sockets.TcpClient; $c.Connect('api.github.com', 443); $c.Close(); return }
+        catch { Start-Sleep -Seconds 30 }
+    }
+}
+for ($try = 1; $try -le 3; $try++) {
+    Wait-ForGitHub
+    & python @argList
+    if ($LASTEXITCODE -eq 0) { break }
+    if ($try -lt 3) { Start-Sleep -Seconds 60 }
+}
 if ($LASTEXITCODE -ne 0) { throw "hours_report.py failed (exit $LASTEXITCODE)." }
 Set-Content -Path $stamp -Value (Get-Date -Format 's') -Encoding ASCII
 Stop-Transcript | Out-Null
