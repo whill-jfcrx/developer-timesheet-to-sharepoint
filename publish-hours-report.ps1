@@ -26,7 +26,7 @@ if (-not $Force -and (Test-Path $stamp) -and ((Get-Date) - (Get-Item $stamp).Las
 
 Start-Transcript -Path (Join-Path $logDir 'last-run.log') -Force | Out-Null
 $script = Join-Path $PSScriptRoot 'hours_report.py'
-$argList = @($script, '--out-folder', $SyncFolder)
+$argList = @($script, '--out-folder', $SyncFolder, '--history', (Join-Path $logDir 'edits-history.log'))
 if ($ReposRoot) { $argList += @('--repos-root', $ReposRoot) }
 
 # Right after sign-in or wake the network is often not up yet, and the gh calls time out. Wait for

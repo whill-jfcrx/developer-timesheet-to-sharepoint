@@ -463,25 +463,80 @@ def summary_sheet(wb, prior_start, cur_start, today):
 
 
 def read_edits(path, keep_from):
+    """Return (kept, report). report = {"read": n, "expired": [...], "skipped": [...], "warnings": [...]}.
+
+    Rows are never dropped silently: expired rows (older than the prior month) are expected; skipped rows
+    (missing or unreadable Developer/Date/Hours) are not, and warnings flag rows that are kept but will not
+    add up in Summary (unknown developer or project)."""
+    report = {"read": 0, "expired": [], "skipped": [], "warnings": []}
     if not path.exists():
-        return []
+        return [], report
     wb = load_workbook(path, data_only=True)
     if SHEET_EDITS not in wb.sheetnames:
-        return []
+        return [], report
     kept = []
     ws = wb[SHEET_EDITS]
     # Earlier layout: Developer, Date, Project, Hours, Note, Week of (no "On top" column).
     old_layout = str(ws.cell(1, 5).value or "").strip().lower().startswith("note")
-    for row in ws.iter_rows(min_row=2, max_col=7, values_only=True):
+    for rownum, row in enumerate(ws.iter_rows(min_row=2, max_col=7, values_only=True), 2):
         dev, day, proj, hrs = row[:4]
         top, note = ("", row[4]) if old_layout else (row[4], row[5])
-        if not dev or day is None or hrs is None:
+        # Column G is a formula, so only A-F decide whether a row has content.
+        shown = [v for v in (row[:4] + (top, note)) if v not in (None, "")]
+        if not shown:
+            continue
+        report["read"] += 1
+        shown_day = day.strftime("%m/%d/%Y") if isinstance(day, (dt.date, dt.datetime)) else (day if day is not None else "?")
+        label = f"row {rownum}: {dev or '?'} | {shown_day} | {proj or '?'} | {hrs if hrs is not None else '?'} h"
+        missing = [n for n, v in (("Developer", dev), ("Date", day), ("Hours", hrs)) if v in (None, "")]
+        if missing:
+            report["skipped"].append(f"{label}: missing {', '.join(missing)}")
             continue
         if isinstance(day, dt.datetime):
             day = day.date()
-        if isinstance(day, dt.date) and day >= keep_from:
-            kept.append((dev, day, proj or "", hrs, top or "", note or ""))
-    return kept
+        if not isinstance(day, dt.date):
+            report["skipped"].append(f"{label}: Date is not a date")
+            continue
+        if day < keep_from:
+            report["expired"].append(f"{label}: older than {keep_from:%m/%d/%Y}")
+            continue
+        if not isinstance(hrs, (int, float)):
+            report["warnings"].append(f"{label}: Hours is not a number, so it will not add up")
+        if dev not in DEVELOPERS:
+            report["warnings"].append(f"{label}: Developer not in the drop-down, so Summary will not count it")
+        if proj and proj not in PROJECTS:
+            report["warnings"].append(f"{label}: Project not in the drop-down, so Summary will not count it")
+        kept.append((dev, day, proj or "", hrs, top or "", note or ""))
+    return kept, report
+
+
+def log_edits(report, kept, history, today):
+    """Print what happened to every Edits row, and append a line to the history log (if given)."""
+    print(f"  Edits tab: {report['read']} row(s) read, {len(kept)} kept, {len(report['expired'])} expired, "
+          f"{len(report['skipped'])} skipped")
+    for kind in ("skipped", "warnings", "expired"):
+        for line in report[kind]:
+            print(f"    {kind.upper()} {line}")
+    if not history:
+        return
+    history = Path(history)
+    previous = None
+    if history.exists():
+        for line in reversed(history.read_text(encoding="utf-8").splitlines()):
+            m = re.search(r"kept=(\d+)", line)
+            if m and not line.startswith(" "):
+                previous = int(m.group(1))
+                break
+    # Rows that expired this run are an expected drop (month rollover); anything beyond that is not.
+    if previous is not None and len(kept) + len(report["expired"]) < previous:
+        print(f"    NOTE: Edits has {previous - len(kept) - len(report['expired'])} fewer row(s) than the last run ({previous} kept). "
+              f"If nobody deleted them, restore the earlier version in SharePoint Version History.")
+    stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+    lines = [f"{stamp} read={report['read']} kept={len(kept)} expired={len(report['expired'])} "
+             f"skipped={len(report['skipped'])} warnings={len(report['warnings'])}"]
+    lines += [f"  {kind} {x}" for kind in ("skipped", "warnings", "expired") for x in report[kind]]
+    with history.open("a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
 
 
 def main():
@@ -490,6 +545,8 @@ def main():
     ap.add_argument("--out-folder", required=True, help="Folder that holds Hours Report.xlsx (the synced Developer Time folder).")
     ap.add_argument("--repos-root", default=str(here.parents[1]), help="Folder holding the repo clones (default: the folder that holds this repo).")
     ap.add_argument("--today", help="Override today (YYYY-MM-DD), for testing.")
+    ap.add_argument("--history", help="File that gets one appended line per run with the Edits row counts, "
+                                      "plus any skipped rows (kept outside the synced folder).")
     args = ap.parse_args()
 
     today = dt.date.fromisoformat(args.today) if args.today else dt.date.today()
@@ -502,7 +559,7 @@ def main():
         raise SystemExit(f"Output folder not found: {out_dir}")
     target = out_dir / WORKBOOK_NAME
 
-    kept_edits = read_edits(target, prior_start)
+    kept_edits, edits_report = read_edits(target, prior_start)
     per_day, non_working = gather(Path(args.repos_root), prior_start, today)
 
     wb = Workbook()
@@ -526,6 +583,7 @@ def main():
     print(f"Wrote {target}")
     print(f"  edits kept: {len(kept_edits)}; working days with no commits: {flagged}; "
           f"commits on weekends/holidays not counted: {non_working}")
+    log_edits(edits_report, kept_edits, args.history, today)
 
 
 if __name__ == "__main__":
